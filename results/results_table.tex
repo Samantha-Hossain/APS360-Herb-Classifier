@@ -1,0 +1,14 @@
+\begin{tabular}{lrcccccc}
+\toprule
+ & & \multicolumn{2}{c}{Val} & \multicolumn{2}{c}{Test} & \multicolumn{2}{c}{Own+web} \\
+\cmidrule(lr){3-4}\cmidrule(lr){5-6}\cmidrule(lr){7-8}
+Model & Params & Acc & F1 & Acc & F1 & Acc & F1 \\
+\midrule
+HOG $+$ SVM (baseline 1) & -- & 0.60 & 0.54 & 0.53 & 0.45 & 0.45 & 0.47 \\
+ResNet-18 fine-tuned (baseline 2) & 11.2M & 0.99 & 0.99 & 0.99 & 0.99 & 0.77 & 0.76 \\
+Two-branch CNN (primary) & 336k & 0.95 & 0.94 & 0.95 & 0.94 & 0.40 & 0.37 \\
+\quad ablation: texture branch only & 242k & 0.95 & 0.95 & 0.92 & 0.90 & 0.42 & 0.38 \\
+\quad ablation: global branch only & 94k & 0.83 & 0.82 & 0.85 & 0.80 & 0.39 & 0.39 \\
+\quad strong augmentation & 336k & 0.91 & 0.90 & 0.90 & 0.88 & 0.34 & 0.32 \\
+\bottomrule
+\end{tabular}

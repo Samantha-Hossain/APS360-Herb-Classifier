@@ -19,7 +19,9 @@ OUT_ROOT = DATA / "clean"
 # If a dataset has several classes, the script will print them and skip it;
 # then put the herb's class name(s) in a set, e.g. {"basil"}.
 SOURCES = {
-    "basil":       [("basil",  "basil.v1i.yolov12",                    None)],
+    # basil: data.yaml lists 4 garbled class names (Roboflow export bug); IDs 0-3 are
+    # all basil plants (apparently different varieties), ~850 images each -> keep all.
+    "basil":       [("basil",  "basil.v1i.yolov12",                    "all")],
     "bay_leaf":    [("bay1",   "Bay Leaf.v2i.yolov12",                 None),
                     ("bay2",   "Bay Leaf -Defne yarpagi-.v1i.yolov12", None)],
     "dill":        [("dill",   "Dill.v1i.yolov12",                     None)],
@@ -39,7 +41,9 @@ for herb, datasets in SOURCES.items():
         if isinstance(names, dict):
             names = [names[k] for k in sorted(names)]
         print(f"{folder}: classes = {names}")
-        if keep is None:
+        if keep == "all":
+            keep = set(names)
+        elif keep is None:
             if len(names) != 1:
                 print(f"[!] {folder} has several classes. Set the class name(s) to keep "
                       f"for it in SOURCES, then rerun. Skipping for now.")
