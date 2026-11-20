@@ -11,8 +11,8 @@ train_resnet18.py  --  Baseline 2: ImageNet-pretrained ResNet-18, fine-tuned (tr
   The weights of the epoch with the best validation macro-F1 (over both phases) are kept.
 
 Usage (from the Project folder):
-    python scripts/train_resnet18.py                 # default settings
-    python scripts/train_resnet18.py --freeze-early  # faster on CPU: conv1..layer2 stay frozen
+    python models/train_resnet18.py                 # default settings
+    python models/train_resnet18.py --freeze-early  # faster on CPU: conv1..layer2 stay frozen
 Runs on GPU automatically if one is available (e.g. Google Colab).
 """
 import argparse

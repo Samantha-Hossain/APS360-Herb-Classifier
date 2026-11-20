@@ -20,7 +20,7 @@ Steps (all seeded, so the result is reproducible):
      removed, and a sample grid figure.
 
 Usage (from the Project folder):
-    python scripts/build_dataset.py
+    python data_processing/build_dataset.py
 Needs only: pillow, numpy, matplotlib   (pillow-heif is optional, for iPhone .heic photos)
 """
 import argparse
@@ -349,7 +349,7 @@ def main():
     name = {"basil": "Basil", "bay_leaf": "Bay leaf", "dill": "Dill", "rosemary": "Rosemary", "green_onion": "Green onion"}
     tcols = ["cleaned", "used", "train", "val", "test", "own_dev", "own_final", "web_dev", "web_final"]
     tex = ["\\begin{tabular}{l" + "r" * len(tcols) + "}", "\\toprule",
-           " & & & \\multicolumn{3}{c}{Roboflow split} & \\multicolumn{2}{c}{Own photos} & \\multicolumn{2}{c}{Web images} \\\\",
+           " & & & \\multicolumn{3}{c}{Roboflow split} & \\multicolumn{2}{c}{Personal photos} & \\multicolumn{2}{c}{Web images} \\\\",
            "\\cmidrule(lr){4-6}\\cmidrule(lr){7-8}\\cmidrule(lr){9-10}",
            "Class & Raw & Used & Train & Val & Test & Dev & Final & Dev & Final \\\\", "\\midrule"]
     for c in CLASSES:

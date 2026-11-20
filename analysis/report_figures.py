@@ -8,7 +8,7 @@ All figures are drawn at the report's text width (5.5 in), so font sizes are tru
   fig_qualitative.png  never-seen images: true label, two-branch CNN prediction, ResNet-18 prediction
 
 Needs results/twobranch.pt and results/resnet18.pt (from the training scripts).
-Usage (from the Project folder):  python scripts/report_figures.py
+Usage (from the Project folder):  python analysis/report_figures.py
 """
 import sys
 from pathlib import Path
@@ -18,7 +18,7 @@ import torch
 import torch.nn as nn
 from torchvision.models import resnet18
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "models"))   # model code lives in models/
 import herbs_common as hc
 from train_twobranch import TwoBranchCNN
 
@@ -122,48 +122,51 @@ def fig_models():
     plt.close(fig)
 
 
-def fig_overview(ds_ext, p_tb):
-    """One never-seen kitchen photo that the two-branch CNN classifies correctly and confidently."""
-    y = np.array(ds_ext.labels)
-    pred = p_tb.argmax(1)
-    ok = np.flatnonzero(pred == y)
-    i = int(ok[np.argmax(p_tb[ok, y[ok]])])
-    fig = plt.figure(figsize=(W, 1.45))
-    gs = fig.add_gridspec(1, 5, width_ratios=[1.0, 0.32, 1.25, 0.75, 1.55], wspace=0.0)
-    ax = fig.add_subplot(gs[0])
-    ax.imshow(img(ds_ext.images[i]))
-    ax.set_title("Input: photo, 224×224×3", fontsize=7)
+# Figure 1 photos: one real kitchen/garden photo per herb from the never-seen DEV halves
+# (own photos and web images; the sealed *_final halves are never used).
+OVERVIEW_PICKS = [("web_dev", "basil", 2), ("own_dev", "bay_leaf", 0), ("web_dev", "dill", 0),
+                  ("web_dev", "rosemary", 1), ("own_dev", "green_onion", 4)]
+
+
+def fig_overview():
+    """Herb lineup: the five herbs in real settings, plus a one-line input -> output strip."""
+    from PIL import Image
+    fig = plt.figure(figsize=(W, 1.95))
+    gs = fig.add_gridspec(2, 5, height_ratios=[1.0, 0.58], wspace=0.06, hspace=0.38)
+    for k, (split, cls, idx) in enumerate(OVERVIEW_PICKS):
+        im = Image.open(hc.DATA / split / cls / f"{cls}_{idx:03d}.jpg")
+        ax = fig.add_subplot(gs[0, k])
+        ax.imshow(np.asarray(im)[16:240, 16:240])
+        ax.axis("off")
+        ax.text(0.5, -0.05, hc.NAMES[hc.CLASSES.index(cls)], transform=ax.transAxes, ha="center", va="top",
+                fontsize=7.5, fontweight="bold")
+    # simplified two-branch CNN: input -> texture branch / global branch -> fuse -> output
+    ax = fig.add_subplot(gs[1, :])
     ax.axis("off")
-    ax = fig.add_subplot(gs[2])
-    ax.axis("off")
-    ax.set_xlim(0, 1)
-    ax.set_ylim(0, 1)
-    box(ax, 0.0, 0.2, 1.0, 0.6, "Herb classifier\n(CNN)", C_FUSE, fs=8, bold=True, r=0.08)
-    for k, (x0, x1) in ((1, (0.1, 0.9)), (3, (0.05, 0.35))):
-        a = fig.add_subplot(gs[k])
-        a.axis("off")
-        a.set_xlim(0, 1)
-        a.set_ylim(0, 1)
-        arrow(a, x0, 0.5, x1, 0.5, lw=1.3)
-    ax = fig.add_subplot(gs[4])
-    pr = p_tb[i]
-    colors = ["#4c8c4a" if k == pr.argmax() else "#b9c9b8" for k in range(len(hc.CLASSES))]
-    ax.barh(range(len(hc.CLASSES))[::-1], pr, color=colors)
-    ax.set_yticks(range(len(hc.CLASSES))[::-1], hc.NAMES, fontsize=7)
-    ax.set_xlim(0, 1)
-    ax.set_xticks([0, 0.5, 1])
-    ax.tick_params(labelsize=6.5)
-    ax.set_title(f"Output: probability per class", fontsize=7)
-    for s in ("top", "right"):
-        ax.spines[s].set_visible(False)
+    ax.set_xlim(0, 100)
+    ax.set_ylim(0, 25)
+    ax.add_patch(FancyBboxPatch((19.5, 0), 60.5, 25, boxstyle="round,pad=0,rounding_size=1.2",
+                                fc="#f6f1f8", ec="#9b7fab", lw=0.8, ls="--"))
+    ax.text(49.75, 21.5, "Two-branch CNN", ha="center", va="center", fontsize=6.8, fontweight="bold",
+            color="#5c3d6e")
+    box(ax, 0, 5, 16, 11.5, "Input photo\n224×224×3", C_IN, fs=5.9, r=1.2)
+    box(ax, 22, 11, 43, 6.5, "Texture branch: centre crop (leaf detail)", C_TEX, fs=5.7, r=1.2)
+    box(ax, 22, 2, 43, 6.5, "Global branch: whole image (bundle shape)", C_GLOB, fs=5.7, r=1.2)
+    box(ax, 68.5, 6.5, 9.5, 8.5, "Fuse", C_FUSE, fs=6.2, bold=True, r=1.2)
+    box(ax, 84, 5, 16, 11.5, "Output: one of\nthe five herbs", C_FUSE, fs=5.9, r=1.2)
+    arrow(ax, 16, 10.75, 22, 14.25, lw=0.9)
+    arrow(ax, 16, 10.75, 22, 5.25, lw=0.9)
+    arrow(ax, 65, 14.25, 68.5, 12.5, lw=0.9)
+    arrow(ax, 65, 5.25, 68.5, 9, lw=0.9)
+    arrow(ax, 78, 10.75, 84, 10.75, lw=0.9)
     fig.savefig(OUT / "fig_overview.png", dpi=300, bbox_inches="tight")
     plt.close(fig)
-    return hc.NAMES[y[i]], float(pr.max())
 
 
 def fig_data(ds_train, ds_ext):
     rng = np.random.default_rng(7)
-    fig, axes = plt.subplots(2, 5, figsize=(W, 2.35))
+    # drawn at its printed size (included without scaling), so 5.5 pt here = 5.5 pt in the PDF
+    fig, axes = plt.subplots(2, 5, figsize=(2.95, 1.25))
     for k in range(len(hc.CLASSES)):
         for r, ds in enumerate((ds_train, ds_ext)):
             idx = np.flatnonzero(np.array(ds.labels) == k)
@@ -172,13 +175,13 @@ def fig_data(ds_train, ds_ext):
             if len(idx):
                 ax.imshow(img(ds.images[int(rng.choice(idx))], crop=False))
             if r == 0:
-                ax.set_title(hc.NAMES[k], fontsize=7.5)
+                ax.set_title(hc.NAMES[k], fontsize=5.2, pad=2)
     axes[0, 0].text(-0.08, 0.5, "Roboflow\n(train)", transform=axes[0, 0].transAxes, ha="right", va="center",
-                    fontsize=7)
-    axes[1, 0].text(-0.08, 0.5, "Own / web\n(never seen)", transform=axes[1, 0].transAxes, ha="right", va="center",
-                    fontsize=7)
+                    fontsize=5.2)
+    axes[1, 0].text(-0.08, 0.5, "Personal /\nweb photos\n(never seen)", transform=axes[1, 0].transAxes,
+                    ha="right", va="center", fontsize=5.2)
     plt.subplots_adjust(wspace=0.04, hspace=0.06)
-    fig.savefig(OUT / "fig_data.png", dpi=250, bbox_inches="tight")
+    fig.savefig(OUT / "fig_data.png", dpi=400, bbox_inches="tight", pad_inches=0.01)
     plt.close(fig)
 
 
@@ -193,15 +196,16 @@ def fig_qualitative(ds_ext, p_tb, p_rn):
         g = list(rng.permutation(g))
         g.sort(key=lambda i: [y[j] for j in pick].count(y[i]))   # prefer classes not shown yet
         pick += g[:n]
-    fig, axes = plt.subplots(1, len(pick), figsize=(W, 1.95))
+    # drawn at its printed size (included without scaling)
+    fig, axes = plt.subplots(1, len(pick), figsize=(3.7, 1.2))
     for ax, i in zip(np.atleast_1d(axes), pick):
         ax.imshow(img(ds_ext.images[i]))
         ax.axis("off")
         mark = lambda p: "✓" if p == y[i] else "✗"
-        ax.set_title(f"True: {hc.NAMES[y[i]]}\nTwo-branch: {hc.NAMES[tb[i]]} {mark(tb[i])}\n"
-                     f"ResNet-18: {hc.NAMES[rn[i]]} {mark(rn[i])}", fontsize=6.2, linespacing=1.25)
-    plt.subplots_adjust(wspace=0.05)
-    fig.savefig(OUT / "fig_qualitative.png", dpi=250, bbox_inches="tight")
+        ax.set_title(f"True: {hc.NAMES[y[i]]}\n2-branch: {hc.NAMES[tb[i]]} {mark(tb[i])}\n"
+                     f"ResNet: {hc.NAMES[rn[i]]} {mark(rn[i])}", fontsize=5, linespacing=1.2, pad=2)
+    plt.subplots_adjust(wspace=0.06)
+    fig.savefig(OUT / "fig_qualitative.png", dpi=400, bbox_inches="tight", pad_inches=0.01)
     plt.close(fig)
     return {"twobranch_wrong_resnet_right": int(len(groups[0])), "both_right": int(len(groups[1])),
             "both_wrong": int(len(groups[2])), "twobranch_right_resnet_wrong": int(((tb == y) & (rn != y)).sum())}
@@ -238,7 +242,7 @@ def main():
     ds_train = hc.HerbImages("train")
     ds_ext = hc.HerbImages(["own_dev", "web_dev"])
     p_tb_ext = probs(tb, ds_ext)
-    print("overview example:", fig_overview(ds_ext, p_tb_ext))
+    fig_overview()
     fig_data(ds_train, ds_ext)
     stats = fig_qualitative(ds_ext, p_tb_ext, probs(rn, ds_ext))
     print("never-seen agreement counts:", stats)

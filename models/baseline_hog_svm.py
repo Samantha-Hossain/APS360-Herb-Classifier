@@ -20,7 +20,7 @@ Outputs (results/):
   hog_example.png            one training image per class next to its HOG visualisation (for the diagram)
 
 Usage (from the Project folder):
-    python scripts/baseline_hog_svm.py
+    python models/baseline_hog_svm.py
 Needs: numpy, pillow, matplotlib, scikit-learn, scikit-image
 """
 import argparse
@@ -176,7 +176,7 @@ def main():
     for s in SPLITS:
         paths[s], y[s] = load_split(data, s)
         if s == "train" and len(y[s]) == 0:
-            raise SystemExit(f"No training images in {data / 'train'}. Run scripts/build_dataset.py first.")
+            raise SystemExit(f"No training images in {data / 'train'}. Run data_processing/build_dataset.py first.")
         X[s] = hog_features(paths[s])
         print(f"{s:<8} {len(y[s]):>5} images  " + "  ".join(f"{n}={int((y[s] == k).sum())}" for k, n in enumerate(CLASSES)))
     n_feat = X["train"].shape[1]

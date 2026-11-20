@@ -17,10 +17,10 @@ Training: AdamW (lr 1e-3, weight decay 1e-4), cosine decay, batch 32, class-weig
 cross-entropy, same augmentation as ResNet-18, early stopping on validation macro-F1.
 
 Usage (from the Project folder):
-    python scripts/train_twobranch.py                     # full model
-    python scripts/train_twobranch.py --branch texture    # ablation: texture branch only
-    python scripts/train_twobranch.py --branch global     # ablation: global branch only
-    python scripts/train_twobranch.py --summary           # only print layer shapes + parameter count
+    python models/train_twobranch.py                     # full model
+    python models/train_twobranch.py --branch texture    # ablation: texture branch only
+    python models/train_twobranch.py --branch global     # ablation: global branch only
+    python models/train_twobranch.py --summary           # only print layer shapes + parameter count
 """
 import argparse
 import time

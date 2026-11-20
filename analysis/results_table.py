@@ -3,7 +3,7 @@ results_table.py  --  collects results/*.json into one comparison table.
 
 Writes results/results_table.md (readable) and results/results_table.tex (booktabs, for the report).
 Columns: accuracy / macro-F1 on validation, test and external dev (own + web photos), plus parameters.
-Usage (from the Project folder):  python scripts/results_table.py
+Usage (from the Project folder):  python analysis/results_table.py
 """
 import json
 from pathlib import Path
@@ -17,7 +17,7 @@ MODELS = [  # (json name, label in table)
     ("twobranch_global_only", "  ablation: global branch only"),
     ("twobranch_strongaug", "  strong augmentation"),
 ]
-SPLITS = [("val", "Val"), ("test", "Test"), ("external_dev", "Own+web")]
+SPLITS = [("val", "Val"), ("test", "Test"), ("external_dev", "Never-seen")]
 
 
 def fmt_params(n):
@@ -47,11 +47,27 @@ def main():
            "".join(f"\\cmidrule(lr){{{3 + 2 * i}-{4 + 2 * i}}}" for i in range(len(SPLITS))),
            "Model & Params & " + " & ".join("Acc & F1" for _ in SPLITS) + " \\\\", "\\midrule"]
     for label, cells, n in rows:
-        lab = label.replace("  ", "\\quad ").replace("+", "$+$")
+        if label.startswith("  "):   # variants (ablations, strong aug.) only in the .md; report text gives their numbers
+            continue
+        lab = label.replace("+", "$+$")
         tex.append(f"{lab} & {fmt_params(n)} & " +
                    " & ".join(f"{a:.2f} & {b:.2f}" if a is not None else "-- & --" for a, b in cells) + " \\\\")
     tex += ["\\bottomrule", "\\end{tabular}"]
     (RESULTS / "results_table.tex").write_text("\n".join(tex) + "\n", encoding="utf-8")
+
+    # compact version for the report (macro-F1 only, main models only, short names): fits half a page width
+    short = {"HOG + SVM (baseline 1)": "HOG$+$SVM", "ResNet-18 fine-tuned (baseline 2)": "ResNet-18",
+             "Two-branch CNN (primary)": "Two-branch CNN"}
+    comp = ["\\begin{tabular}{lrccc}", "\\toprule",
+            " & & \\multicolumn{3}{c}{Macro-F1} \\\\", "\\cmidrule(lr){3-5}",
+            "Model & Params & Val & Test & Never-seen \\\\", "\\midrule"]
+    for label, cells, n in rows:
+        if label.startswith("  "):
+            continue
+        comp.append(f"{short.get(label, label)} & {fmt_params(n)} & " +
+                    " & ".join(f"{b:.2f}" if b is not None else "--" for _, b in cells) + " \\\\")
+    comp += ["\\bottomrule", "\\end{tabular}"]
+    (RESULTS / "results_table_compact.tex").write_text("\n".join(comp) + "\n", encoding="utf-8")
     print("\n".join(md))
     print("\nWrote results/results_table.md and results/results_table.tex")
 
