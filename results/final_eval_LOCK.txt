@@ -1,0 +1,2 @@
+2026-12-04 10:31:59  sealed evaluation started; models: hog_svm, hog_svm_final, resnet18, resnet18_final, resnet18_final_seed1, resnet18_final_seed2, twobranch, twobranch_multicrop_final, twobranch_multicrop_final_seed1, twobranch_multicrop_final_pat40_seed2
+2026-12-04 10:34:43  finished

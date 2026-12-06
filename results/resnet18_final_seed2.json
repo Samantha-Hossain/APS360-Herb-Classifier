@@ -1,0 +1,868 @@
+{
+  "model": "ResNet-18 (ImageNet, fine-tuned), multi-source (seed 2)",
+  "settings": {
+    "head_epochs": 3,
+    "ft_epochs": 12,
+    "patience": 4,
+    "batch": 32,
+    "lr_head": 0.001,
+    "lr_ft": 0.0001,
+    "weight_decay": 0.0001,
+    "freeze_early": false,
+    "seed": 2,
+    "protocol": "final",
+    "input": "224x224x3 (random crop of 256 for training, centre crop for evaluation)",
+    "pretrained": "ImageNet (torchvision IMAGENET1K_V1)",
+    "feature_dim": 512,
+    "optimizer": "AdamW",
+    "loss": "class-weighted cross-entropy",
+    "device": "cpu",
+    "selection": "mean of Roboflow val macro-F1 and ext_val macro-F1",
+    "train_splits": [
+      "train",
+      "own2_train"
+    ],
+    "ext_val_splits": [
+      "own2_val",
+      "own_dev",
+      "web_dev"
+    ]
+  },
+  "best_epoch": 7,
+  "best_val_macro_f1": 0.9560767151515823,
+  "train_seconds": 1961.945761680603,
+  "history": [
+    {
+      "epoch": 1,
+      "phase": "head",
+      "lr": 0.001,
+      "train_loss": 0.9635652792661019,
+      "train_acc": 0.6980038634900193,
+      "train_f1": 0.6730687355022889,
+      "val_loss": 0.5484388371308645,
+      "val_acc": 0.8784722222222222,
+      "val_f1": 0.8553279595512253,
+      "ext_val_loss": 0.8087504392937769,
+      "ext_val_acc": 0.7721518987341772,
+      "ext_val_f1": 0.7857163467409986,
+      "select_score": 0.820522153146112,
+      "seconds": 107.66162729263306
+    },
+    {
+      "epoch": 2,
+      "phase": "head",
+      "lr": 0.001,
+      "train_loss": 0.47934523583686667,
+      "train_acc": 0.8995492594977463,
+      "train_f1": 0.8857383426180508,
+      "val_loss": 0.3649243844879998,
+      "val_acc": 0.9201388888888888,
+      "val_f1": 0.8943842375324239,
+      "ext_val_loss": 0.5903458331204667,
+      "ext_val_acc": 0.8227848101265823,
+      "ext_val_f1": 0.8397170216420473,
+      "select_score": 0.8670506295872356,
+      "seconds": 110.36896705627441
+    },
+    {
+      "epoch": 3,
+      "phase": "head",
+      "lr": 0.001,
+      "train_loss": 0.35652939496467134,
+      "train_acc": 0.9195106245975532,
+      "train_f1": 0.9073955163460272,
+      "val_loss": 0.28952790631188285,
+      "val_acc": 0.9270833333333334,
+      "val_f1": 0.9060513693574956,
+      "ext_val_loss": 0.5631375539151928,
+      "ext_val_acc": 0.8481012658227848,
+      "ext_val_f1": 0.8617645070554454,
+      "select_score": 0.8839079382064705,
+      "seconds": 103.70309972763062
+    },
+    {
+      "epoch": 4,
+      "phase": "fine-tune",
+      "lr": 0.0001,
+      "train_loss": 0.1626443084586035,
+      "train_acc": 0.9471989697359948,
+      "train_f1": 0.9398725229375945,
+      "val_loss": 0.0311962782094876,
+      "val_acc": 0.9930555555555556,
+      "val_f1": 0.9926805840914301,
+      "ext_val_loss": 0.40982971463022355,
+      "ext_val_acc": 0.8734177215189873,
+      "ext_val_f1": 0.8754772993578964,
+      "select_score": 0.9340789417246633,
+      "seconds": 235.3741672039032
+    },
+    {
+      "epoch": 5,
+      "phase": "fine-tune",
+      "lr": 9.829629131445342e-05,
+      "train_loss": 0.042320362772583886,
+      "train_acc": 0.9871216999356085,
+      "train_f1": 0.9855919880136378,
+      "val_loss": 0.08385318848821852,
+      "val_acc": 0.9722222222222222,
+      "val_f1": 0.9668199853004873,
+      "ext_val_loss": 0.6288012039812305,
+      "ext_val_acc": 0.8354430379746836,
+      "ext_val_f1": 0.8336247068596,
+      "select_score": 0.9002223460800436,
+      "seconds": 235.83541989326477
+    },
+    {
+      "epoch": 6,
+      "phase": "fine-tune",
+      "lr": 9.330127018922195e-05,
+      "train_loss": 0.03695178188681027,
+      "train_acc": 0.9909851899549259,
+      "train_f1": 0.990670103736018,
+      "val_loss": 0.05092146206233236,
+      "val_acc": 0.9826388888888888,
+      "val_f1": 0.9806503767694051,
+      "ext_val_loss": 0.42505345465261724,
+      "ext_val_acc": 0.9113924050632911,
+      "ext_val_f1": 0.9114279784142798,
+      "select_score": 0.9460391775918424,
+      "seconds": 220.45272493362427
+    },
+    {
+      "epoch": 7,
+      "phase": "fine-tune",
+      "lr": 8.535533905932738e-05,
+      "train_loss": 0.017266192273773535,
+      "train_acc": 0.9942047649710238,
+      "train_f1": 0.9936898636001296,
+      "val_loss": 0.030541376417709723,
+      "val_acc": 0.9826388888888888,
+      "val_f1": 0.9821062333421885,
+      "ext_val_loss": 0.36730696128893503,
+      "ext_val_acc": 0.930379746835443,
+      "ext_val_f1": 0.9300471969609762,
+      "select_score": 0.9560767151515823,
+      "seconds": 191.0395770072937
+    },
+    {
+      "epoch": 8,
+      "phase": "fine-tune",
+      "lr": 7.500000000000001e-05,
+      "train_loss": 0.026542512572826835,
+      "train_acc": 0.9922730199613651,
+      "train_f1": 0.991755044676772,
+      "val_loss": 0.02900129473871655,
+      "val_acc": 0.9930555555555556,
+      "val_f1": 0.9937653631284917,
+      "ext_val_loss": 0.4562876526313492,
+      "ext_val_acc": 0.8670886075949367,
+      "ext_val_f1": 0.8662571662571663,
+      "select_score": 0.930011264692829,
+      "seconds": 187.38091659545898
+    },
+    {
+      "epoch": 9,
+      "phase": "fine-tune",
+      "lr": 6.294095225512605e-05,
+      "train_loss": 0.011072774369123285,
+      "train_acc": 0.9980682549903412,
+      "train_f1": 0.9981054040362883,
+      "val_loss": 0.03236422842989365,
+      "val_acc": 0.9930555555555556,
+      "val_f1": 0.9918704560475875,
+      "ext_val_loss": 0.5420397082461587,
+      "ext_val_acc": 0.8734177215189873,
+      "ext_val_f1": 0.8737307109509173,
+      "select_score": 0.9328005834992523,
+      "seconds": 163.2021951675415
+    },
+    {
+      "epoch": 10,
+      "phase": "fine-tune",
+      "lr": 5.000000000000001e-05,
+      "train_loss": 0.005473483418020331,
+      "train_acc": 0.9987121699935608,
+      "train_f1": 0.9986934076033676,
+      "val_loss": 0.021485745363558333,
+      "val_acc": 0.9965277777777778,
+      "val_f1": 0.99589760693738,
+      "ext_val_loss": 0.4400974798806106,
+      "ext_val_acc": 0.879746835443038,
+      "ext_val_f1": 0.883653595718477,
+      "select_score": 0.9397756013279286,
+      "seconds": 206.90106749534607
+    },
+    {
+      "epoch": 11,
+      "phase": "fine-tune",
+      "lr": 3.705904774487398e-05,
+      "train_loss": 0.006833705801639108,
+      "train_acc": 0.9980682549903412,
+      "train_f1": 0.9982147699937037,
+      "val_loss": 0.01839327757867674,
+      "val_acc": 0.9930555555555556,
+      "val_f1": 0.9915521978021978,
+      "ext_val_loss": 0.4176197217989571,
+      "ext_val_acc": 0.9050632911392406,
+      "ext_val_f1": 0.9075338873779091,
+      "select_score": 0.9495430425900535,
+      "seconds": 200.02599930763245
+    }
+  ],
+  "metrics": {
+    "train": {
+      "n": 1553,
+      "classes_present": [
+        "Basil",
+        "Bay leaf",
+        "Dill",
+        "Rosemary",
+        "Green onion"
+      ],
+      "accuracy": 1.0,
+      "macro_f1": 1.0,
+      "per_class": {
+        "Basil": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1-score": 1.0,
+          "support": 471.0
+        },
+        "Bay leaf": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1-score": 1.0,
+          "support": 151.0
+        },
+        "Dill": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1-score": 1.0,
+          "support": 167.0
+        },
+        "Rosemary": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1-score": 1.0,
+          "support": 312.0
+        },
+        "Green onion": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1-score": 1.0,
+          "support": 452.0
+        }
+      },
+      "confusion_matrix": [
+        [
+          471,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          151,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          167,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          312,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          452
+        ]
+      ]
+    },
+    "val": {
+      "n": 288,
+      "classes_present": [
+        "Basil",
+        "Bay leaf",
+        "Dill",
+        "Rosemary",
+        "Green onion"
+      ],
+      "accuracy": 0.9826388888888888,
+      "macro_f1": 0.9821062333421885,
+      "per_class": {
+        "Basil": {
+          "precision": 0.967391304347826,
+          "recall": 0.9888888888888889,
+          "f1-score": 0.978021978021978,
+          "support": 90.0
+        },
+        "Bay leaf": {
+          "precision": 0.96875,
+          "recall": 0.9393939393939394,
+          "f1-score": 0.9538461538461539,
+          "support": 33.0
+        },
+        "Dill": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1-score": 1.0,
+          "support": 26.0
+        },
+        "Rosemary": {
+          "precision": 0.98,
+          "recall": 1.0,
+          "f1-score": 0.98989898989899,
+          "support": 49.0
+        },
+        "Green onion": {
+          "precision": 1.0,
+          "recall": 0.9777777777777777,
+          "f1-score": 0.9887640449438202,
+          "support": 90.0
+        }
+      },
+      "confusion_matrix": [
+        [
+          89,
+          1,
+          0,
+          0,
+          0
+        ],
+        [
+          2,
+          31,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          26,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          49,
+          0
+        ],
+        [
+          1,
+          0,
+          0,
+          1,
+          88
+        ]
+      ]
+    },
+    "test": {
+      "n": 286,
+      "classes_present": [
+        "Basil",
+        "Bay leaf",
+        "Dill",
+        "Rosemary",
+        "Green onion"
+      ],
+      "accuracy": 0.993006993006993,
+      "macro_f1": 0.9905338194209543,
+      "per_class": {
+        "Basil": {
+          "precision": 0.989010989010989,
+          "recall": 1.0,
+          "f1-score": 0.994475138121547,
+          "support": 90.0
+        },
+        "Bay leaf": {
+          "precision": 1.0,
+          "recall": 0.96875,
+          "f1-score": 0.9841269841269841,
+          "support": 32.0
+        },
+        "Dill": {
+          "precision": 1.0,
+          "recall": 0.96,
+          "f1-score": 0.9795918367346939,
+          "support": 25.0
+        },
+        "Rosemary": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1-score": 1.0,
+          "support": 49.0
+        },
+        "Green onion": {
+          "precision": 0.989010989010989,
+          "recall": 1.0,
+          "f1-score": 0.994475138121547,
+          "support": 90.0
+        }
+      },
+      "confusion_matrix": [
+        [
+          90,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          1,
+          31,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          24,
+          0,
+          1
+        ],
+        [
+          0,
+          0,
+          0,
+          49,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          90
+        ]
+      ]
+    },
+    "own_dev": {
+      "n": 66,
+      "classes_present": [
+        "Basil",
+        "Bay leaf",
+        "Dill",
+        "Green onion"
+      ],
+      "accuracy": 0.9393939393939394,
+      "macro_f1": 0.9473314042279559,
+      "per_class": {
+        "Basil": {
+          "precision": 0.9411764705882353,
+          "recall": 1.0,
+          "f1-score": 0.9696969696969697,
+          "support": 16.0
+        },
+        "Bay leaf": {
+          "precision": 0.9,
+          "recall": 0.9473684210526315,
+          "f1-score": 0.9230769230769231,
+          "support": 19.0
+        },
+        "Dill": {
+          "precision": 1.0,
+          "recall": 0.8125,
+          "f1-score": 0.896551724137931,
+          "support": 16.0
+        },
+        "Rosemary": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1-score": 0.0,
+          "support": 0.0
+        },
+        "Green onion": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1-score": 1.0,
+          "support": 15.0
+        }
+      },
+      "confusion_matrix": [
+        [
+          16,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          1,
+          18,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          2,
+          13,
+          1,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          15
+        ]
+      ]
+    },
+    "web_dev": {
+      "n": 29,
+      "classes_present": [
+        "Basil",
+        "Bay leaf",
+        "Dill",
+        "Rosemary",
+        "Green onion"
+      ],
+      "accuracy": 0.7931034482758621,
+      "macro_f1": 0.7324307500778089,
+      "per_class": {
+        "Basil": {
+          "precision": 0.75,
+          "recall": 1.0,
+          "f1-score": 0.8571428571428571,
+          "support": 3.0
+        },
+        "Bay leaf": {
+          "precision": 1.0,
+          "recall": 0.5,
+          "f1-score": 0.6666666666666666,
+          "support": 2.0
+        },
+        "Dill": {
+          "precision": 0.7,
+          "recall": 1.0,
+          "f1-score": 0.8235294117647058,
+          "support": 7.0
+        },
+        "Rosemary": {
+          "precision": 0.9166666666666666,
+          "recall": 0.7333333333333333,
+          "f1-score": 0.8148148148148148,
+          "support": 15.0
+        },
+        "Green onion": {
+          "precision": 0.5,
+          "recall": 0.5,
+          "f1-score": 0.5,
+          "support": 2.0
+        }
+      },
+      "confusion_matrix": [
+        [
+          3,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          1,
+          1,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          7,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          3,
+          11,
+          1
+        ],
+        [
+          0,
+          0,
+          0,
+          1,
+          1
+        ]
+      ]
+    },
+    "external_dev": {
+      "n": 95,
+      "classes_present": [
+        "Basil",
+        "Bay leaf",
+        "Dill",
+        "Rosemary",
+        "Green onion"
+      ],
+      "accuracy": 0.8947368421052632,
+      "macro_f1": 0.890243575691146,
+      "per_class": {
+        "Basil": {
+          "precision": 0.9047619047619048,
+          "recall": 1.0,
+          "f1-score": 0.95,
+          "support": 19.0
+        },
+        "Bay leaf": {
+          "precision": 0.9047619047619048,
+          "recall": 0.9047619047619048,
+          "f1-score": 0.9047619047619048,
+          "support": 21.0
+        },
+        "Dill": {
+          "precision": 0.8695652173913043,
+          "recall": 0.8695652173913043,
+          "f1-score": 0.8695652173913043,
+          "support": 23.0
+        },
+        "Rosemary": {
+          "precision": 0.8461538461538461,
+          "recall": 0.7333333333333333,
+          "f1-score": 0.7857142857142857,
+          "support": 15.0
+        },
+        "Green onion": {
+          "precision": 0.9411764705882353,
+          "recall": 0.9411764705882353,
+          "f1-score": 0.9411764705882353,
+          "support": 17.0
+        }
+      },
+      "confusion_matrix": [
+        [
+          19,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          2,
+          19,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          2,
+          20,
+          1,
+          0
+        ],
+        [
+          0,
+          0,
+          3,
+          11,
+          1
+        ],
+        [
+          0,
+          0,
+          0,
+          1,
+          16
+        ]
+      ]
+    },
+    "own2_val": {
+      "n": 63,
+      "classes_present": [
+        "Basil",
+        "Dill",
+        "Rosemary",
+        "Green onion"
+      ],
+      "accuracy": 0.9841269841269841,
+      "macro_f1": 0.9851851851851852,
+      "per_class": {
+        "Basil": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1-score": 1.0,
+          "support": 14.0
+        },
+        "Bay leaf": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1-score": 0.0,
+          "support": 0.0
+        },
+        "Dill": {
+          "precision": 0.9285714285714286,
+          "recall": 1.0,
+          "f1-score": 0.9629629629629629,
+          "support": 13.0
+        },
+        "Rosemary": {
+          "precision": 1.0,
+          "recall": 0.9565217391304348,
+          "f1-score": 0.9777777777777777,
+          "support": 23.0
+        },
+        "Green onion": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1-score": 1.0,
+          "support": 13.0
+        }
+      },
+      "confusion_matrix": [
+        [
+          14,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          13,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          1,
+          22,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          13
+        ]
+      ]
+    },
+    "ext_val": {
+      "n": 158,
+      "classes_present": [
+        "Basil",
+        "Bay leaf",
+        "Dill",
+        "Rosemary",
+        "Green onion"
+      ],
+      "accuracy": 0.930379746835443,
+      "macro_f1": 0.9300471969609762,
+      "per_class": {
+        "Basil": {
+          "precision": 0.9428571428571428,
+          "recall": 1.0,
+          "f1-score": 0.9705882352941176,
+          "support": 33.0
+        },
+        "Bay leaf": {
+          "precision": 0.9047619047619048,
+          "recall": 0.9047619047619048,
+          "f1-score": 0.9047619047619048,
+          "support": 21.0
+        },
+        "Dill": {
+          "precision": 0.8918918918918919,
+          "recall": 0.9166666666666666,
+          "f1-score": 0.9041095890410958,
+          "support": 36.0
+        },
+        "Rosemary": {
+          "precision": 0.9428571428571428,
+          "recall": 0.868421052631579,
+          "f1-score": 0.9041095890410958,
+          "support": 38.0
+        },
+        "Green onion": {
+          "precision": 0.9666666666666667,
+          "recall": 0.9666666666666667,
+          "f1-score": 0.9666666666666667,
+          "support": 30.0
+        }
+      },
+      "confusion_matrix": [
+        [
+          33,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          2,
+          19,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          2,
+          33,
+          1,
+          0
+        ],
+        [
+          0,
+          0,
+          4,
+          33,
+          1
+        ],
+        [
+          0,
+          0,
+          0,
+          1,
+          29
+        ]
+      ]
+    }
+  },
+  "classes": [
+    "Basil",
+    "Bay leaf",
+    "Dill",
+    "Rosemary",
+    "Green onion"
+  ],
+  "n_params": 11179077
+}

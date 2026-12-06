@@ -73,7 +73,9 @@ def row(ax, y, h, items):
             arrow(ax, items[i - 1][0] + items[i - 1][1], y + h / 2, x, y + h / 2)
 
 
-def fig_models():
+def fig_models(multicrop=False, out="fig_models.png"):
+    """multicrop=True: final-report version (texture branch on 128x128 crops: 1 random position in
+    training, centre + 4 corners averaged at evaluation)."""
     fig, ax = plt.subplots(figsize=(W, 3.1))
     ax.set_xlim(0, 102)
     ax.set_ylim(0, 58)
@@ -99,15 +101,18 @@ def fig_models():
     yt, yg = 16.0, 3.5
     ym = (yt + yg) / 2 + (hb - h) / 2
     box(ax, 0, ym, 14, h, "Input\n224×224×3", C_IN)
-    box(ax, 17, yt, 14, hb, "Centre crop\n128×128×3\n(leaf texture)", C_TEX)
-    box(ax, 17, yg, 14, hb, "Whole image\nto 64×64×3\n(bundle shape)", C_GLOB)
+    box(ax, 17, yt, 14, hb, "128×128×3 crops\n×5 (train: ×1)\nleaf texture" if multicrop
+        else "Centre crop\n128×128×3\n(leaf texture)", C_TEX, fs=5.3 if multicrop else 5.9)
+    box(ax, 17, yg, 14, hb, "Whole image\nto 64×64×3\nbundle shape" if multicrop
+        else "Whole image\nto 64×64×3\n(bundle shape)", C_GLOB, fs=5.3 if multicrop else 5.9)
     arrow(ax, 14, ym + h / 2, 17, yt + hb / 2)
     arrow(ax, 14, ym + h / 2, 17, yg + hb / 2)
     box(ax, 34, yt, 26, hb, "Texture branch: 4 blocks*\n64²×32 → 32²×64\n→ 16²×128 → 8²×128", C_TEX)
     box(ax, 34, yg, 26, hb, "Global branch: 3 blocks*\n32²×32 → 16²×64\n→ 8²×128", C_GLOB)
     arrow(ax, 31, yt + hb / 2, 34, yt + hb / 2)
     arrow(ax, 31, yg + hb / 2, 34, yg + hb / 2)
-    box(ax, 63, yt + 1, 11, h, "Avg pool\n128-d", C_TEX)
+    box(ax, 63, yt + 1, 11, h, "Avg pool,\ncrop mean\n128-d" if multicrop else "Avg pool\n128-d", C_TEX,
+        fs=5.4 if multicrop else 5.9)
     box(ax, 63, yg + 1, 11, h, "Avg pool\n128-d", C_GLOB)
     arrow(ax, 60, yt + hb / 2, 63, yt + hb / 2)
     arrow(ax, 60, yg + hb / 2, 63, yg + hb / 2)
@@ -118,7 +123,7 @@ def fig_models():
     arrow(ax, 87, ym + h / 2, 89.5, ym + h / 2)
     ax.text(34, 0.3, "*block = Conv 3×3 → BatchNorm → ReLU → MaxPool 2×2;  maps shown as H²×channels",
             fontsize=6, style="italic", color="#444444")
-    fig.savefig(OUT / "fig_models.png", dpi=300, bbox_inches="tight")
+    fig.savefig(OUT / out, dpi=300, bbox_inches="tight")
     plt.close(fig)
 
 
@@ -160,6 +165,44 @@ def fig_overview():
     arrow(ax, 65, 5.25, 68.5, 9, lw=0.9)
     arrow(ax, 78, 10.75, 84, 10.75, lw=0.9)
     fig.savefig(OUT / "fig_overview.png", dpi=300, bbox_inches="tight")
+    plt.close(fig)
+
+
+def fig_overview_row():
+    """Final-report Figure 1 (one row, drawn at print size): small herb lineup left, two-branch CNN (the
+    emphasis) right. Same photos as fig_overview(); written to final_overview.png so the progress-report
+    figure is unchanged."""
+    from PIL import Image
+    H, s, gap = 0.78, 0.39, 0.05                       # inches: figure height, photo size, gap
+    y0 = (H - s - 0.11) / 2 + 0.11                     # photos + labels centred vertically
+    fig = plt.figure(figsize=(W, H))
+    for k, (split, cls, idx) in enumerate(OVERVIEW_PICKS):
+        im = Image.open(hc.DATA / split / cls / f"{cls}_{idx:03d}.jpg")
+        ax = fig.add_axes([(k * (s + gap)) / W, y0 / H, s / W, s / H])
+        ax.imshow(np.asarray(im)[16:240, 16:240])
+        ax.axis("off")
+        ax.text(0.5, -0.05, hc.NAMES[hc.CLASSES.index(cls)], transform=ax.transAxes, ha="center", va="top",
+                fontsize=4.8, fontweight="bold")
+    x0 = 5 * (s + gap) + 0.10                           # pipeline (most of the width) right of the photos
+    ax = fig.add_axes([x0 / W, 0, (W - x0) / W, 1])
+    ax.axis("off")
+    ax.set_xlim(0, 100)
+    ax.set_ylim(0, 30)
+    ax.add_patch(FancyBboxPatch((20.5, 0.5), 54, 29, boxstyle="round,pad=0,rounding_size=1.5",
+                                fc="#f6f1f8", ec="#9b7fab", lw=0.8, ls="--"))
+    ax.text(47.5, 26.3, "Two-branch CNN", ha="center", va="center", fontsize=7, fontweight="bold",
+            color="#5c3d6e")
+    box(ax, 0, 9, 18.5, 11, "Input photo\n224×224×3", C_IN, fs=6.2, r=1.2)
+    box(ax, 23, 13, 34, 10, "Texture branch\n(leaf detail)", C_TEX, fs=6.4, r=1.2)
+    box(ax, 23, 1.8, 34, 10, "Global branch\n(bundle shape)", C_GLOB, fs=6.4, r=1.2)
+    box(ax, 61, 8.5, 11, 12, "Fuse", C_FUSE, fs=6.6, bold=True, r=1.2)
+    box(ax, 78.5, 9, 21.5, 11, "Output: one of\nthe five herbs", C_FUSE, fs=6.2, r=1.2)
+    arrow(ax, 18.5, 14.5, 23, 18, lw=0.8)
+    arrow(ax, 18.5, 14.5, 23, 6.8, lw=0.8)
+    arrow(ax, 57, 18, 61, 16.5, lw=0.8)
+    arrow(ax, 57, 6.8, 61, 12.5, lw=0.8)
+    arrow(ax, 72, 14.5, 78.5, 14.5, lw=0.8)
+    fig.savefig(OUT / "final_overview.png", dpi=400, bbox_inches="tight", pad_inches=0.01)
     plt.close(fig)
 
 
@@ -243,6 +286,7 @@ def main():
     ds_ext = hc.HerbImages(["own_dev", "web_dev"])
     p_tb_ext = probs(tb, ds_ext)
     fig_overview()
+    fig_overview_row()
     fig_data(ds_train, ds_ext)
     stats = fig_qualitative(ds_ext, p_tb_ext, probs(rn, ds_ext))
     print("never-seen agreement counts:", stats)

@@ -1,0 +1,14 @@
+\begin{tabular}{llcccccc}
+\toprule
+Model & Training & Roboflow test (286) & Old personal (65) & Web (28) & New personal (143) & All never-seen (236) & Fresh only (220) \\
+\midrule
+HOG + linear SVM & Roboflow only & 0.45 & 0.51 & 0.33 & 0.28 & 0.36 & 0.37 \\
+HOG + linear SVM & multi-source & 0.45 & 0.55 & 0.28 & 0.28 & 0.34 & 0.33 \\
+ResNet-18 (fine-tuned) & Roboflow only & 0.99 & 0.82 & 0.67 & 0.75 & 0.76 & 0.77 \\
+ResNet-18 (fine-tuned) & multi-source & 0.99\,$\pm$\,0.01 & 0.89\,$\pm$\,0.05 & 0.72\,$\pm$\,0.01 & 0.91\,$\pm$\,0.04 & 0.88\,$\pm$\,0.04 & 0.90\,$\pm$\,0.03 \\
+Two-branch CNN & Roboflow only & 0.94 & 0.36 & 0.62 & 0.46 & 0.43 & 0.45 \\
+Two-branch CNN & multi-source & 0.92\,$\pm$\,0.01 & 0.45\,$\pm$\,0.04 & 0.63\,$\pm$\,0.04 & 0.68\,$\pm$\,0.04 & 0.57\,$\pm$\,0.01 & 0.59\,$\pm$\,0.02 \\
+ResNet-18 (fine-tuned), 3-seed ensemble & multi-source & 0.99 & 0.92 & 0.73 & 0.95 & 0.90 & 0.92 \\
+Two-branch CNN, 3-seed ensemble & multi-source & 0.94 & 0.44 & 0.62 & 0.71 & 0.58 & 0.59 \\
+\bottomrule
+\end{tabular}

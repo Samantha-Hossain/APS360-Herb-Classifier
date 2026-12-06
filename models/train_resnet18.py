@@ -10,8 +10,13 @@ train_resnet18.py  --  Baseline 2: ImageNet-pretrained ResNet-18, fine-tuned (tr
                          cosine decay), early stopping on validation macro-F1.
   The weights of the epoch with the best validation macro-F1 (over both phases) are kept.
 
+Protocol (--protocol, see herbs_common.py): "final" (default) trains on Roboflow + new-photo training
+splits and selects on the mean of Roboflow-val and new-source-val macro-F1 -> results/resnet18_final*.
+"progress" reproduces the progress-report model -> results/resnet18.*
+
 Usage (from the Project folder):
-    python models/train_resnet18.py                 # default settings
+    python models/train_resnet18.py                 # final protocol, seed 42
+    python models/train_resnet18.py --seed 1        # -> results/resnet18_final_seed1.*
     python models/train_resnet18.py --freeze-early  # faster on CPU: conv1..layer2 stay frozen
 Runs on GPU automatically if one is available (e.g. Google Colab).
 """
@@ -42,13 +47,17 @@ def main():
     ap.add_argument("--lr-ft", type=float, default=1e-4)
     ap.add_argument("--weight-decay", type=float, default=1e-4)
     ap.add_argument("--freeze-early", action="store_true", help="keep conv1, layer1, layer2 frozen in phase 2")
+    ap.add_argument("--seed", type=int, default=hc.SEED)
+    ap.add_argument("--protocol", choices=hc.PROTOCOLS, default="final",
+                    help="final = multi-source training + selection on Roboflow val and new-source val (adds "
+                         "'_final' to the result names); progress = the progress-report setup")
     ap.add_argument("--data", default=str(hc.DATA))
     args = ap.parse_args()
 
-    hc.set_seed()
+    hc.set_seed(args.seed)
     device = hc.device_auto()
     print(f"Device: {device}   threads: {torch.get_num_threads()}")
-    loaders = hc.make_loaders(args.batch, args.data)
+    loaders = hc.make_loaders(args.batch, args.data, seed=args.seed, protocol=args.protocol)
 
     model = resnet18(weights=ResNet18_Weights.IMAGENET1K_V1)
     model.fc = nn.Linear(model.fc.in_features, len(hc.CLASSES))   # 512 -> 5
@@ -85,8 +94,15 @@ def main():
     settings = {k: v for k, v in vars(args).items() if k != "data"}
     settings.update(input="224x224x3 (random crop of 256 for training, centre crop for evaluation)",
                     pretrained="ImageNet (torchvision IMAGENET1K_V1)", feature_dim=512,
-                    optimizer="AdamW", loss="class-weighted cross-entropy", device=str(device), seed=hc.SEED)
-    hc.finish("resnet18", "ResNet-18 (ImageNet, fine-tuned)", model, best, history, loaders, criterion, device,
+                    optimizer="AdamW", loss="class-weighted cross-entropy", device=str(device))
+    name, label = "resnet18", "ResNet-18 (ImageNet, fine-tuned)"
+    if args.protocol == "final":
+        name += "_final"
+        label += ", multi-source"
+    if args.seed != hc.SEED:
+        name += f"_seed{args.seed}"
+        label += f" (seed {args.seed})"
+    hc.finish(name, label, model, best, history, loaders, criterion, device,
               settings, extra={"n_params": hc.count_params(model)})
 
 

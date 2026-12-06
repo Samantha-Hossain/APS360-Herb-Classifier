@@ -1,0 +1,14 @@
+\begin{tabular}{llcccccc}
+\toprule
+Model & Training & Basil & Bay leaf & Dill & Rosemary & Green onion & Macro \\
+\midrule
+HOG + linear SVM & Roboflow only & 0.38 & 0.46 & 0.05 & 0.37 & 0.54 & 0.36 \\
+HOG + linear SVM & multi-source & 0.38 & 0.30 & 0.15 & 0.32 & 0.57 & 0.34 \\
+ResNet-18 (fine-tuned) & Roboflow only & 0.74 & 0.75 & 0.68 & 0.74 & 0.87 & 0.76 \\
+ResNet-18 (fine-tuned) & multi-source & 0.88 & 0.86 & 0.84 & 0.84 & 0.96 & 0.88 \\
+Two-branch CNN & Roboflow only & 0.24 & 0.38 & 0.47 & 0.53 & 0.52 & 0.43 \\
+Two-branch CNN & multi-source & 0.54 & 0.43 & 0.55 & 0.76 & 0.59 & 0.57 \\
+ResNet-18 (fine-tuned), 3-seed ensemble & multi-source & 0.93 & 0.86 & 0.87 & 0.87 & 0.99 & 0.90 \\
+Two-branch CNN, 3-seed ensemble & multi-source & 0.54 & 0.38 & 0.57 & 0.74 & 0.65 & 0.58 \\
+\bottomrule
+\end{tabular}

@@ -19,6 +19,10 @@ Outputs (results/):
   hog_svm_errors_own_dev.png misclassified OWN-PHOTO images
   hog_example.png            one training image per class next to its HOG visualisation (for the diagram)
 
+Protocol (--protocol): "final" (default) also trains on the new-photo *_train splits and chooses C on
+the mean of Roboflow-val and new-source-val (new *_val + own_dev + web_dev) macro-F1 -> results/hog_svm_final*.
+"progress" reproduces the progress-report baseline -> results/hog_svm*.
+
 Usage (from the Project folder):
     python models/baseline_hog_svm.py
 Needs: numpy, pillow, matplotlib, scikit-learn, scikit-image
@@ -163,24 +167,49 @@ def plot_hog_example(paths, y, out):
     plt.close(fig)
 
 
+def macro_f1_present(y, pred):
+    return float(f1_score(y, pred, average="macro", labels=sorted(set(y.tolist())), zero_division=0))
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--project", default=str(Path(__file__).resolve().parent.parent))
+    ap.add_argument("--protocol", choices=["final", "progress"], default="final",
+                    help="final = train on Roboflow + new-photo *_train splits, choose C on the mean of Roboflow-val "
+                         "and new-source-val macro-F1 (results/hog_svm_final*); progress = progress-report setup")
     args = ap.parse_args()
     project = Path(args.project)
     data, out = project / "Dataset" / "processed", project / "results"
     out.mkdir(exist_ok=True)
     t0 = time.time()
+    final = args.protocol == "final"
+    found = sorted(p.name for p in data.iterdir() if p.is_dir()) if data.is_dir() else []
+    new_train = [s for s in found if s.endswith("_train")] if final else []
+    new_val = [s for s in found if s.endswith("_val")]
+    load = ["train"] + new_train + SPLITS[1:] + new_val   # never *_final / *_test (sealed)
 
     paths, X, y = {}, {}, {}
-    for s in SPLITS:
+    for s in load:
         paths[s], y[s] = load_split(data, s)
         if s == "train" and len(y[s]) == 0:
             raise SystemExit(f"No training images in {data / 'train'}. Run data_processing/build_dataset.py first.")
         X[s] = hog_features(paths[s])
-        print(f"{s:<8} {len(y[s]):>5} images  " + "  ".join(f"{n}={int((y[s] == k).sum())}" for k, n in enumerate(CLASSES)))
+        print(f"{s:<12} {len(y[s]):>5} images  " + "  ".join(f"{n}={int((y[s] == k).sum())}" for k, n in enumerate(CLASSES)))
+    roboflow_train = {k: v["train"] for k, v in (("paths", paths), ("X", X), ("y", y))}
+    for s in new_train:   # multi-source training set
+        paths["train"] = paths["train"] + paths[s]
+        X["train"] = np.concatenate([X["train"], X[s]]) if len(y[s]) else X["train"]
+        y["train"] = np.concatenate([y["train"], y[s]])
+    ext_val = [s for s in new_val + list(EXTERNAL) if len(y[s])] if final else []
+    if ext_val:
+        paths["ext_val"] = sum((paths[s] for s in ext_val), [])
+        X["ext_val"] = np.concatenate([X[s] for s in ext_val])
+        y["ext_val"] = np.concatenate([y[s] for s in ext_val])
+    elif final:
+        raise SystemExit("protocol 'final' needs new-source validation images (own_dev/web_dev or *_val).")
     n_feat = X["train"].shape[1]
-    print(f"HOG features per image: {n_feat}   ({time.time() - t0:.0f}s)\n")
+    print(f"Protocol {args.protocol}: training on {'+'.join(['train'] + new_train)} ({len(y['train'])} images); "
+          f"HOG features per image: {n_feat}   ({time.time() - t0:.0f}s)\n")
 
     # ---- choose C on validation macro-F1 ----
     sweep, best = [], None
@@ -191,19 +220,27 @@ def main():
         converged = not any(issubclass(x.category, ConvergenceWarning) for x in w)
         tr = f1_score(y["train"], model.predict(X["train"]), average="macro")
         va = f1_score(y["val"], model.predict(X["val"]), average="macro")
-        sweep.append({"C": C, "train_macro_f1": float(tr), "val_macro_f1": float(va), "converged": converged})
-        print(f"C={C:<6}  train macro-F1 {tr:.3f}   val macro-F1 {va:.3f}" + ("" if converged else "   (not converged)"))
-        if best is None or va > best[1] + 1e-9:   # ties keep the smaller (simpler) C
-            best = (C, va, model)
+        row = {"C": C, "train_macro_f1": float(tr), "val_macro_f1": float(va), "converged": converged}
+        score, ext_txt = va, ""
+        if ext_val:
+            ev = macro_f1_present(y["ext_val"], model.predict(X["ext_val"]))
+            score = (va + ev) / 2
+            row.update(ext_val_macro_f1=ev, select_score=score)
+            ext_txt = f"   ext_val macro-F1 {ev:.3f} -> score {score:.3f}"
+        sweep.append(row)
+        print(f"C={C:<6}  train macro-F1 {tr:.3f}   val macro-F1 {va:.3f}{ext_txt}" + ("" if converged else "   (not converged)"))
+        if best is None or score > best[1] + 1e-9:   # ties keep the smaller (simpler) C
+            best = (C, score, model)
     C_best, _, model = best
-    print(f"\nChosen C = {C_best} (best validation macro-F1)\n")
+    selection = "mean of Roboflow val and ext_val macro-F1" if ext_val else "validation macro-F1"
+    print(f"\nChosen C = {C_best} (best {selection})\n")
 
     # ---- evaluate ----
     ext = [s for s in EXTERNAL if len(y[s])]
     paths["external_dev"] = sum((paths[s] for s in ext), [])
     y["external_dev"] = np.concatenate([y[s] for s in ext]) if ext else np.zeros(0, int)
     X["external_dev"] = np.concatenate([X[s] for s in ext]) if ext else X["test"][:0]
-    report_splits = SPLITS + ["external_dev"]
+    report_splits = SPLITS + ["external_dev"] + new_val + (["ext_val"] if ext_val else [])
 
     metrics, preds = {}, {}
     for s in report_splits:
@@ -220,23 +257,26 @@ def main():
                                         digits=3, zero_division=0))
 
     # ---- save ----
+    name = "hog_svm_final" if final else "hog_svm"
     result = {
-        "model": "HOG + linear SVM",
+        "model": "HOG + linear SVM" + (", multi-source" if final else ""),
         "settings": {"image_size": IMG, "grayscale": True, "hog": {k: list(v) if isinstance(v, tuple) else v
                                                                     for k, v in HOG_KW.items()},
                      "n_features": int(n_feat), "standardised": True, "class_weight": "balanced",
-                     "C_grid": C_GRID, "C_chosen": C_best, "selection": "validation macro-F1", "seed": SEED},
+                     "C_grid": C_GRID, "C_chosen": C_best, "selection": selection, "seed": SEED,
+                     "protocol": args.protocol, "train_splits": ["train"] + new_train, "ext_val_splits": ext_val},
         "c_sweep": sweep,
         "metrics": metrics,
         "classes": NAMES,
     }
-    (out / "hog_svm.json").write_text(json.dumps(result, indent=2))
-    plot_confusions(metrics, out / "hog_svm_confusion.png")
-    plot_errors(paths["test"], y["test"], preds["test"], out / "hog_svm_errors.png", "HOG+SVM, test set")
+    (out / f"{name}.json").write_text(json.dumps(result, indent=2))
+    plot_confusions(metrics, out / f"{name}_confusion.png")
+    plot_errors(paths["test"], y["test"], preds["test"], out / f"{name}_errors.png", "HOG+SVM, test set")
     if metrics["external_dev"]:
         plot_errors(paths["external_dev"], y["external_dev"], preds["external_dev"],
-                    out / "hog_svm_errors_external.png", "HOG+SVM, own + web images (dev)")
-    plot_hog_example(paths["train"], y["train"], out / "hog_example.png")
+                    out / f"{name}_errors_external.png", "HOG+SVM, own + web images (dev)")
+    if not final:
+        plot_hog_example(roboflow_train["paths"], roboflow_train["y"], out / "hog_example.png")
     print(f"Saved results to {out}   (total {time.time() - t0:.0f}s)")
 
 

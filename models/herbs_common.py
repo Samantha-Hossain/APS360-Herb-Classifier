@@ -7,9 +7,18 @@ herbs_common.py  --  shared code for the CNN models (ResNet-18 baseline and the 
       eval  : centre 224x224 crop
       both  : ImageNet mean/std normalisation
   * Loss: cross-entropy with class weights n / (K * n_class) (dill and bay leaf are smaller classes).
-  * Training loop with early stopping on VALIDATION macro-F1 (best epoch's weights are kept).
-  * Evaluation on val, test, own_dev, web_dev and external_dev (= own_dev + web_dev).
-    own_final / web_final are sealed and never loaded here.
+  * Two protocols (--protocol in the training scripts):
+      progress : train on the Roboflow train split; keep the epoch with the best Roboflow
+                 validation macro-F1 (the progress-report models).
+      final    : train on the Roboflow train split + every new-photo *_train split (multi-source);
+                 keep the epoch with the best MEAN of two validation macro-F1s:
+                   (a) Roboflow val, (b) "ext_val" = new-photo *_val splits + own_dev + web_dev
+                 (new sources; equal weight so the large, easy Roboflow val does not dominate).
+                 Result files get the suffix "_final", so the progress-report results stay intact.
+  * Evaluation on train (no augmentation), val, test, own_dev, web_dev, external_dev (= own_dev +
+    web_dev), each new *_val split and ext_val.
+  * SEALED sets (own_final, web_final, every new *_test split) are never loaded here: HerbImages
+    refuses them unless allow_sealed=True (only for the one final evaluation).
   * Outputs in results/: <name>.json, <name>_curves.png, <name>_confusion.png,
     <name>_errors.png, <name>_errors_external.png, <name>.pt (best weights).
 """
@@ -38,6 +47,17 @@ DATA = PROJECT / "Dataset" / "processed"
 RESULTS = PROJECT / "results"
 EVAL_SPLITS = ["val", "test", "own_dev", "web_dev"]
 EXTERNAL = ("own_dev", "web_dev")
+PROTOCOLS = ("final", "progress")
+
+
+def is_sealed(split):
+    return split in ("own_final", "web_final") or (split.endswith("_test") and split != "test")
+
+
+def new_splits(data=DATA, kind="train"):
+    """Names of the new-photo splits of one kind (e.g. own2_train, family_train) that exist."""
+    d = Path(data)
+    return sorted(p.name for p in d.iterdir() if p.is_dir() and p.name.endswith(f"_{kind}")) if d.is_dir() else []
 MEAN, STD = [0.485, 0.456, 0.406], [0.229, 0.224, 0.225]
 CROP = 224
 SEED = 42
@@ -83,8 +103,12 @@ def device_auto():
 class HerbImages(Dataset):
     """All images of the given split(s), decoded once and kept in memory as uint8 tensors."""
 
-    def __init__(self, splits, train=False, data=DATA, aug="standard"):
+    def __init__(self, splits, train=False, data=DATA, aug="standard", allow_sealed=False):
         splits = [splits] if isinstance(splits, str) else list(splits)
+        sealed = [s for s in splits if is_sealed(s)]
+        if sealed and not allow_sealed:
+            raise RuntimeError(f"{sealed} are sealed test sets: they are only loaded by the one final evaluation.")
+        self.splits = splits
         self.paths, self.labels = [], []
         for s in splits:
             for k, c in enumerate(CLASSES):
@@ -101,20 +125,39 @@ class HerbImages(Dataset):
         return self.tf(self.images[i]), self.labels[i]
 
 
-def make_loaders(batch=32, data=DATA, aug="standard"):
-    g = torch.Generator().manual_seed(SEED)
-    train = HerbImages("train", train=True, data=data, aug=aug)
+def make_loaders(batch=32, data=DATA, aug="standard", seed=SEED, protocol="progress"):
+    """protocol "final": train also on the new *_train splits and build the "ext_val" loader used for
+    model selection (see the module docstring). Returns {name: DataLoader}."""
+    assert protocol in PROTOCOLS
+    g = torch.Generator().manual_seed(seed)
+    train_splits = ["train"] + (new_splits(data, "train") if protocol == "final" else [])
+    train = HerbImages(train_splits, train=True, data=data, aug=aug)
     loaders = {"train": DataLoader(train, batch_size=batch, shuffle=True, generator=g)}
-    for s in EVAL_SPLITS:
+    new_val = new_splits(data, "val")
+    for s in EVAL_SPLITS + new_val:
         ds = HerbImages(s, data=data)
         if len(ds):
             loaders[s] = DataLoader(ds, batch_size=64)
     ext = [s for s in EXTERNAL if s in loaders]
     if ext:
         loaders["external_dev"] = DataLoader(HerbImages(ext, data=data), batch_size=64)
+    if protocol == "final":
+        ext_val = [s for s in new_val + list(EXTERNAL) if s in loaders]
+        if not ext_val:
+            raise SystemExit("protocol 'final' needs new-source validation images (own_dev/web_dev or *_val).")
+        loaders["ext_val"] = DataLoader(HerbImages(ext_val, data=data), batch_size=64)
     counts = " ".join(f"{k}={len(v.dataset)}" for k, v in loaders.items())
+    print(f"Protocol {protocol}: training on {'+'.join(train_splits)}")
     print(f"Images loaded: {counts}")
     return loaders
+
+
+def selection_info(loaders):
+    """How the epoch / hyperparameter is selected with these loaders (stored in the result json)."""
+    if "ext_val" in loaders:
+        return {"selection": "mean of Roboflow val macro-F1 and ext_val macro-F1",
+                "train_splits": loaders["train"].dataset.splits, "ext_val_splits": loaders["ext_val"].dataset.splits}
+    return {"selection": "Roboflow val macro-F1", "train_splits": loaders["train"].dataset.splits}
 
 
 def class_weights(labels):
@@ -164,7 +207,8 @@ def split_metrics(y, p):
 
 def fit(model, loaders, criterion, optimizer, epochs, device, history, best, phase,
         scheduler=None, patience=None, set_train_mode=None):
-    """Train for up to `epochs`; keeps the weights of the best validation macro-F1 in `best`.
+    """Train for up to `epochs`; keeps the weights of the best selection score in `best`
+    (Roboflow val macro-F1, or its mean with ext_val macro-F1 when an "ext_val" loader exists).
     `history` (list) and `best` (dict) are shared across phases."""
     bad = 0
     for _ in range(epochs):
@@ -189,20 +233,28 @@ def fit(model, loaders, criterion, optimizer, epochs, device, history, best, pha
         vy, vp, vloss = predict(model, loaders["val"], device, criterion)
         rec = {"epoch": len(history) + 1, "phase": phase, "lr": lr,
                "train_loss": loss_sum / n, "train_acc": float(accuracy_score(ty, tp)), "train_f1": macro_f1(ty, tp),
-               "val_loss": vloss, "val_acc": float(accuracy_score(vy, vp)), "val_f1": macro_f1(vy, vp),
-               "seconds": time.time() - t0}
+               "val_loss": vloss, "val_acc": float(accuracy_score(vy, vp)), "val_f1": macro_f1(vy, vp)}
+        ext_txt = ""
+        if "ext_val" in loaders:
+            ey, ep, eloss = predict(model, loaders["ext_val"], device, criterion)
+            rec.update(ext_val_loss=eloss, ext_val_acc=float(accuracy_score(ey, ep)), ext_val_f1=macro_f1(ey, ep))
+            rec["select_score"] = (rec["val_f1"] + rec["ext_val_f1"]) / 2
+            ext_txt = f" | ext_val F1 {rec['ext_val_f1']:.3f} -> score {rec['select_score']:.3f}"
+        else:
+            rec["select_score"] = rec["val_f1"]
+        rec["seconds"] = time.time() - t0
         history.append(rec)
-        improved = rec["val_f1"] > best["f1"] + 1e-6
+        improved = rec["select_score"] > best["f1"] + 1e-6
         if improved:
-            best.update(f1=rec["val_f1"], epoch=rec["epoch"], state=copy.deepcopy(model.state_dict()))
+            best.update(f1=rec["select_score"], epoch=rec["epoch"], state=copy.deepcopy(model.state_dict()))
             bad = 0
         else:
             bad += 1
         print(f"[{phase}] epoch {rec['epoch']:>3}  train loss {rec['train_loss']:.3f} F1 {rec['train_f1']:.3f} | "
-              f"val loss {rec['val_loss']:.3f} acc {rec['val_acc']:.3f} F1 {rec['val_f1']:.3f}"
+              f"val loss {rec['val_loss']:.3f} acc {rec['val_acc']:.3f} F1 {rec['val_f1']:.3f}{ext_txt}"
               f"{'  *best*' if improved else ''}   ({rec['seconds']:.0f}s)", flush=True)
         if patience and bad >= patience:
-            print(f"[{phase}] early stop: no val macro-F1 improvement for {patience} epochs")
+            print(f"[{phase}] early stop: no improvement of the selection score for {patience} epochs")
             break
     return best
 
@@ -217,7 +269,9 @@ def plot_curves(history, best_epoch, title, out):
     fig, axes = plt.subplots(1, 2, figsize=(10, 3.6))
     for ax, key, lab in [(axes[0], "loss", "Loss (class-weighted CE)"), (axes[1], "f1", "Macro-F1")]:
         ax.plot(ep, [h[f"train_{key}"] for h in history], "o-", ms=3, label="train (augmented)")
-        ax.plot(ep, [h[f"val_{key}"] for h in history], "s-", ms=3, label="validation")
+        ax.plot(ep, [h[f"val_{key}"] for h in history], "s-", ms=3, label="validation (Roboflow)")
+        if f"ext_val_{key}" in history[0]:
+            ax.plot(ep, [h[f"ext_val_{key}"] for h in history], "^-", ms=3, label="validation (new sources)")
         ax.axvline(best_epoch, color="gray", ls="--", lw=1, label=f"best epoch ({best_epoch})")
         phases = [h["phase"] for h in history]
         for i in range(1, len(phases)):
@@ -234,7 +288,8 @@ def plot_curves(history, best_epoch, title, out):
 
 
 def plot_confusions(metrics, title, out):
-    shown = [s for s in ("test", "external_dev") if s in metrics]
+    shown = ["test"] + (["ext_val"] if "ext_val" in metrics else ["external_dev"] if "external_dev" in metrics else [])
+    shown = [s for s in shown if s in metrics]
     fig, axes = plt.subplots(1, len(shown), figsize=(5.2 * len(shown), 4.6))
     axes = np.atleast_1d(axes)
     for ax, s in zip(axes, shown):
@@ -249,7 +304,7 @@ def plot_confusions(metrics, title, out):
         ax.set_yticks(range(len(CLASSES)), NAMES)
         ax.set_xlabel("Predicted")
         ax.set_ylabel("True")
-        lab = "Test" if s == "test" else "Own + web images (dev)"
+        lab = {"test": "Test", "ext_val": "New-source validation"}.get(s, "Own + web images (dev)")
         ax.set_title(f"{lab}: acc {metrics[s]['accuracy']:.2f}, macro-F1 {metrics[s]['macro_f1']:.2f}", fontsize=10)
     fig.suptitle(title, fontsize=11)
     plt.tight_layout()
@@ -285,22 +340,24 @@ def finish(name, label, model, best, history, loaders, criterion, device, settin
     model.load_state_dict(best["state"])
     torch.save(best["state"], RESULTS / f"{name}.pt")
     metrics, preds = {}, {}
-    for s in ["train"] + EVAL_SPLITS + ["external_dev"]:
+    extra_val = [s for s in loaders if s.endswith("_val") and s != "ext_val"]
+    for s in ["train"] + EVAL_SPLITS + ["external_dev"] + extra_val + ["ext_val"]:
         if s not in loaders:
             continue
         loader = loaders[s]
-        if s == "train":   # evaluate train WITHOUT augmentation
-            ds = HerbImages("train")
+        if s == "train":   # evaluate train WITHOUT augmentation (all training splits)
+            ds = HerbImages(loaders["train"].dataset.splits)
             loader = DataLoader(ds, batch_size=64)
         y, p, _ = predict(model, loader, device, criterion)
         metrics[s] = split_metrics(y, p)
         preds[s] = (y, p)
 
-    print(f"\n{label}: best epoch {best['epoch']} (val macro-F1 {best['f1']:.3f})")
+    sel = selection_info(loaders)
+    print(f"\n{label}: best epoch {best['epoch']} (selection score {best['f1']:.3f} = {sel['selection']})")
     print(f"{'split':<13}{'n':>6}{'accuracy':>10}{'macro-F1':>10}")
     for s, m in metrics.items():
         print(f"{s:<13}{m['n']:>6}{m['accuracy']:>10.3f}{m['macro_f1']:>10.3f}")
-    for s in ("test", "external_dev"):
+    for s in ("test", "ext_val" if "ext_val" in preds else "external_dev"):
         if s in preds:
             y, p = preds[s]
             present = sorted(set(y.tolist()))
@@ -308,6 +365,7 @@ def finish(name, label, model, best, history, loaders, criterion, device, settin
             print(classification_report(y, p, labels=present, target_names=[NAMES[k] for k in present],
                                         digits=3, zero_division=0))
 
+    settings = {**settings, **sel}
     result = {"model": label, "settings": settings, "best_epoch": best["epoch"], "best_val_macro_f1": best["f1"],
               "train_seconds": sum(h["seconds"] for h in history), "history": history,
               "metrics": metrics, "classes": NAMES}
@@ -318,9 +376,11 @@ def finish(name, label, model, best, history, loaders, criterion, device, settin
     plot_confusions(metrics, label, RESULTS / f"{name}_confusion.png")
     y, p = preds["test"]
     plot_errors(loaders["test"].dataset, y, p, f"{label}, test set", RESULTS / f"{name}_errors.png")
-    if "external_dev" in preds:
-        y, p = preds["external_dev"]
-        plot_errors(loaders["external_dev"].dataset, y, p, f"{label}, own + web images (dev)",
+    ext = "ext_val" if "ext_val" in preds else "external_dev" if "external_dev" in preds else None
+    if ext:
+        y, p = preds[ext]
+        plot_errors(loaders[ext].dataset, y, p,
+                    f"{label}, {'new-source validation' if ext == 'ext_val' else 'own + web images (dev)'}",
                     RESULTS / f"{name}_errors_external.png")
     print(f"Saved results/{name}.json, figures and weights ({result['train_seconds'] / 60:.1f} min training)")
     return metrics
